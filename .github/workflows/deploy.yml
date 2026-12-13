@@ -85,16 +85,26 @@ jobs:
       url: ${{ vars.CMDCA_PUBLIC_URL }}
     steps:
       - name: Configurar chave de deploy (somente comando restrito)
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
         run: |
           install -m 700 -d ~/.ssh
-          printf '%s\n' "${{ secrets.DEPLOY_SSH_KEY }}" > ~/.ssh/deploy && chmod 600 ~/.ssh/deploy
-          printf '%s\n' "${{ secrets.DEPLOY_KNOWN_HOSTS }}" > ~/.ssh/known_hosts
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy
+          chmod 600 ~/.ssh/deploy
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
       - name: Deploy sem downtime (rollback automatico se falhar)
         # Credencial efêmera do GHCR pelo stdin: o servidor usa só neste pull e apaga.
+        env:
+          GH_ACTOR: ${{ github.actor }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          DEPLOY_HOST: ${{ vars.DEPLOY_HOST }}
+          DEPLOY_PORT: ${{ vars.DEPLOY_PORT || '22322' }}
+          DEPLOY_TAG: ${{ github.sha }}
         run: |
-          printf '%s:%s\n' "${{ github.actor }}" "${{ secrets.GITHUB_TOKEN }}" |
+          printf '%s:%s\n' "$GH_ACTOR" "$GH_TOKEN" |
             ssh -i ~/.ssh/deploy -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=20 \
-              -p "${{ vars.DEPLOY_PORT || '22322' }}" "deploy@${{ vars.DEPLOY_HOST }}" "deploy ${{ github.sha }}"
+              -p "$DEPLOY_PORT" "deploy@$DEPLOY_HOST" "deploy $DEPLOY_TAG"
       - name: Teste de fumaca e aquecimento das paginas
         env:
           BASE: ${{ vars.CMDCA_PUBLIC_URL }}

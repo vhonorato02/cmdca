@@ -1,6 +1,6 @@
 > Atualizado em 06/11/2026: VPS reinstalada com a plataforma `vps-platform` 1.0 (Caddy com rotas geradas pelo CLI, sem Dockge). O CMDCA voltou com os mesmos dados. Portal responsivo **sem PWA**; runtime só na VPS (sem Vercel, Neon ou R2). Backup e recuperação: [`docs/OPERACOES.md`](docs/OPERACOES.md).
 
-# Deploy do CMDCA (VPS zewithane, plataforma `vps-platform`)
+# Deploy do CMDCA (VPS `zehonorato`, plataforma `vps-platform`)
 
 Produção: **https://www.cmdcapinda.org** (DNS no Wix; o endereço antigo `cmdca.zewithane.vps.brz.dev.br` redireciona com 301).
 A infraestrutura é a plataforma multi-site do repositório privado `vhonorato02/vps-platform`:
@@ -11,7 +11,7 @@ A infraestrutura é a plataforma multi-site do repositório privado `vhonorato02
 - mídia em disco em `/srv/sites/cmdca/data/media`;
 - backup restic diário, com teste de restauração semanal.
 
-Operação do servidor: `RUNBOOK.md` daquele repositório.
+Operação do servidor: [RUNBOOK.md do vps-platform](https://github.com/vhonorato02/vps-platform/blob/main/docs/RUNBOOK.md). O hostname SSH de deploy permanece no DNS legado ativo até o provedor publicar o DNS novo.
 
 ## Fluxo (automático a cada push na `main`)
 
@@ -43,7 +43,7 @@ Configuração no GitHub (ambiente `production`):
 
 ## Variáveis do app na VPS
 
-Para editar: monte o arquivo no notebook e rode `cat app.env | ssh zewithane-vps 'site config cmdca --stdin'` (vale no próximo deploy).
+Para editar: monte o arquivo no notebook e rode `cat app.env | ssh zehonorato 'site config cmdca --stdin'` (vale no próximo deploy).
 `DATABASE_URL`, `PORT` e `HOSTNAME` são injetados pela plataforma.
 
 ```

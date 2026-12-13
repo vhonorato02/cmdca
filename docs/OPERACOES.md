@@ -9,7 +9,7 @@ Atualizado em 06/11/2026 (plataforma `vps-platform` 1.0). Runbook antigo (Neon/R
 | Deploy | Push na `main` → workflow `Producao (VPS)` (qualidade → imagem → `deploy <sha>` por SSH restrito) | A cada mudança de código |
 | Conferir produção | `E2E (producao)` e `Lighthouse (producao)` rodam depois de cada deploy | Automático |
 | Disponibilidade externa | Workflow `Disponibilidade` (a cada 15 min, alerta no ntfy) | Automático |
-| Saúde na VPS | `ssh zewithane-vps 'site saude'`; painéis Gatus e Beszel pela Tailscale (`site paineis`) | Quando houver alerta |
+| Saúde na VPS | `ssh zehonorato 'site saude'`; painéis Gatus e Beszel pela Tailscale (`site paineis`) | Quando houver alerta |
 | Backup local | Timer `platform-backup` 03:17 (dumps + restic, retenção 7d/4s/6m, check de 5%) | Diário |
 | Teste de restauração | Timer `platform-restore-test` (domingo 04:30) | Semanal |
 | Off-site | Cópia restic criptografada no Google Drive do Zé, no mesmo timer do backup local; `tools/offsite-pull.sh` pelo notebook continua valendo | Diário |
@@ -17,15 +17,15 @@ Atualizado em 06/11/2026 (plataforma `vps-platform` 1.0). Runbook antigo (Neon/R
 ## Comandos na VPS
 
 ```bash
-ssh zewithane-vps 'site versoes cmdca'      # versão no ar e histórico
-ssh zewithane-vps 'site rollback cmdca'     # volta para a imagem anterior, sem downtime
-ssh zewithane-vps 'site logs cmdca 200'
-ssh zewithane-vps 'site manutencao cmdca liga'   # 503 + noindex (desliga com "desliga")
-ssh zewithane-vps 'site backup && site teste-restauracao'
+ssh zehonorato 'site versoes cmdca'      # versão no ar e histórico
+ssh zehonorato 'site rollback cmdca'     # volta para a imagem anterior, sem downtime
+ssh zehonorato 'site logs cmdca 200'
+ssh zehonorato 'site manutencao cmdca liga'   # 503 + noindex (desliga com "desliga")
+ssh zehonorato 'site backup && site teste-restauracao'
 ```
 
 Variáveis do app (`/srv/sites/cmdca/app.env`): monte o arquivo no notebook e envie com
-`cat app.env | ssh zewithane-vps 'site config cmdca --stdin'` (vale no próximo deploy). Nunca cole segredos no chat.
+`cat app.env | ssh zehonorato 'site config cmdca --stdin'` (vale no próximo deploy). Nunca cole segredos no chat.
 
 ## Rollback e migrations
 

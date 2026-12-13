@@ -84,15 +84,25 @@ jobs:
       name: production
       url: ${{ vars.CMDCA_PUBLIC_URL }}
     steps:
-      - name: Configurar chave de deploy (somente comando restrito)
+      - name: Validar destino e chave de host antes do SSH
         env:
+          DEPLOY_HOST: ${{ vars.DEPLOY_HOST }}
+          DEPLOY_PORT: ${{ vars.DEPLOY_PORT || '22322' }}
+          CMDCA_PUBLIC_URL: ${{ vars.CMDCA_PUBLIC_URL }}
           DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
           DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
         run: |
+          umask 077
+          [[ "$DEPLOY_HOST" =~ ^[A-Za-z0-9.-]+$ && "$DEPLOY_HOST" != *..* ]] || { echo "::error::Defina DEPLOY_HOST com um hostname válido"; exit 1; }
+          [[ "$DEPLOY_PORT" =~ ^[0-9]{1,5}$ ]] && (( DEPLOY_PORT > 0 && DEPLOY_PORT <= 65535 )) || { echo "::error::DEPLOY_PORT inválida"; exit 1; }
+          [[ "$CMDCA_PUBLIC_URL" =~ ^https://[A-Za-z0-9.-]+(:[0-9]+)?$ ]] || { echo "::error::Defina CMDCA_PUBLIC_URL como URL HTTPS sem barra final"; exit 1; }
+          test -n "$DEPLOY_SSH_KEY" || { echo "::error::Secret DEPLOY_SSH_KEY ausente"; exit 1; }
+          test -n "$DEPLOY_KNOWN_HOSTS" || { echo "::error::Secret DEPLOY_KNOWN_HOSTS ausente"; exit 1; }
           install -m 700 -d ~/.ssh
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          ssh-keygen -F "[$DEPLOY_HOST]:$DEPLOY_PORT" -f ~/.ssh/known_hosts >/dev/null || { echo "::error::DEPLOY_KNOWN_HOSTS não contém a chave de [$DEPLOY_HOST]:$DEPLOY_PORT"; exit 1; }
           printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy
           chmod 600 ~/.ssh/deploy
-          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
       - name: Deploy sem downtime (rollback automatico se falhar)
         # Credencial efêmera do GHCR pelo stdin: o servidor usa só neste pull e apaga.
         env:
@@ -103,19 +113,26 @@ jobs:
           DEPLOY_TAG: ${{ github.sha }}
         run: |
           printf '%s:%s\n' "$GH_ACTOR" "$GH_TOKEN" |
-            ssh -i ~/.ssh/deploy -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=20 \
+            timeout 10m ssh -i ~/.ssh/deploy -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes \
+              -o UserKnownHostsFile=~/.ssh/known_hosts -o ConnectTimeout=20 \
+              -o ServerAliveInterval=10 -o ServerAliveCountMax=3 \
               -p "$DEPLOY_PORT" "deploy@$DEPLOY_HOST" "deploy $DEPLOY_TAG"
       - name: Teste de fumaca e aquecimento das paginas
         env:
           BASE: ${{ vars.CMDCA_PUBLIC_URL }}
         run: |
-          curl --fail --silent --show-error --retry 5 --retry-delay 5 "$BASE/api/health"
-          urls=$(curl --fail --silent "$BASE/sitemap.xml" | grep -o '<loc>[^<]*</loc>' | sed 's/<[^>]*>//g' | head -200)
+          curl -fsS --connect-timeout 10 --max-time 30 --retry 5 --retry-delay 5 --retry-all-errors \
+            -o "$RUNNER_TEMP/health.json" "$BASE/api/health"
+          jq -e '.status == "ok"' "$RUNNER_TEMP/health.json" >/dev/null
+          urls=$(curl --fail --silent --show-error --connect-timeout 10 --max-time 30 "$BASE/sitemap.xml" | grep -o '<loc>[^<]*</loc>' | sed 's/<[^>]*>//g' | head -200)
           for pass in 1 2; do
-            for u in $urls; do curl --silent --output /dev/null --max-time 30 "$u" || true; done
+            for u in $urls; do [[ "$u" == "$BASE/"* ]] || exit 1; curl --fail --silent --show-error --location --output /dev/null --connect-timeout 10 --max-time 30 "$u"; done
             sleep 5
           done
           for path in / /noticias /fmdca /ajuda /admin/login; do
-            code=$(curl --silent --output /dev/null --write-out '%{http_code}' "$BASE$path")
+            code=$(curl --fail --silent --show-error --location --connect-timeout 10 --max-time 30 --output /dev/null --write-out '%{http_code}' "$BASE$path")
             echo "$path -> $code"; test "$code" = 200
           done
+      - name: Remover chave temporária
+        if: always()
+        run: rm -f ~/.ssh/deploy ~/.ssh/known_hosts

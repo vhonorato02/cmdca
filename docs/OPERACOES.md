@@ -54,7 +54,7 @@ só a seguinte remove.
 - **Restaurar só o CMDCA na mesma VPS:** `site restaurar cmdca [snapshot]` (guarda o estado atual antes).
 - **VPS perdida ou zerada (feito de verdade em 06/11/2026):**
   1. Plataforma nova (`bootstrap.sh` + `install.sh` do `vps-platform`).
-  2. `site novo cmdca --imagem ghcr.io/vhonorato02/cmdca --porta 3000 --saude /api/health --memoria 512m --rw`
+  2. `site novo cmdca --imagem ghcr.io/vhonorato02/cmdca --porta 3000 --saude /api/health --memoria 512m`
   3. `app.env` antigo via `site config cmdca --stdin`.
   4. Banco: `sudo cat db.dump | sudo docker exec -i postgres pg_restore -U postgres -d cmdca --no-owner --role=cmdca --exit-on-error`
   5. Mídia: extrair em `/srv/sites/cmdca/data/media` (dono uid 1000).

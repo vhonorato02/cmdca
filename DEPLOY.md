@@ -7,7 +7,7 @@ A infraestrutura é a plataforma multi-site do repositório privado `vhonorato02
 
 - Caddy com HTTPS automático e rota gerada pelo CLI `site` (`/srv/platform/caddy/sites/cmdca.caddy`);
 - Postgres 17 compartilhado, com banco `cmdca` e usuário próprio;
-- stack compose em `/srv/sites/cmdca` (512 MB, raiz gravável `--rw`: ver `docs/ARQUITETURA.md`);
+- stack compose em `/srv/sites/cmdca` (512 MB, raiz somente leitura, ver `docs/ARQUITETURA.md`);
 - mídia em disco em `/srv/sites/cmdca/data/media`;
 - backup restic diário, com teste de restauração semanal.
 
@@ -23,7 +23,7 @@ Workflow `Producao (VPS)` (`.github/workflows/deploy.yml`). Mudanças só em `*.
    - E2E Playwright no container, incluindo o CMS autenticado e os downloads de mídia;
    - auditorias de acessibilidade e layout.
 2. **Imagem:** o build roda contra um banco vazio e migrado, então nenhum conteúdo de teste vai embutido. A imagem é publicada como `ghcr.io/vhonorato02/cmdca:<sha>`.
-3. **Deploy:** `ssh -p 22322 deploy@ssh.zewithane.vps.brz.dev.br "deploy <sha>"`.
+3. **Deploy:** o workflow valida `DEPLOY_HOST`, `DEPLOY_PORT`, `CMDCA_PUBLIC_URL` e a chave de host antes de conectar; então executa `ssh -p 22322 deploy@$DEPLOY_HOST "deploy <sha>"` com verificação estrita de host.
    - A chave só executa esse comando (forced command), e só para o `cmdca`.
    - O `GITHUB_TOKEN` do job vai pelo stdin e serve só para baixar a imagem. Nenhum token fica no servidor.
    - O servidor sobe a versão nova ao lado da atual e espera `/api/health`. Só então desliga a antiga, sem downtime.
@@ -36,7 +36,7 @@ Configuração no GitHub (ambiente `production`):
 | Tipo | Nome | Valor |
 | --- | --- | --- |
 | Variable | `CMDCA_PUBLIC_URL` | `https://www.cmdcapinda.org` |
-| Variable | `DEPLOY_HOST` | `ssh.zewithane.vps.brz.dev.br` |
+| Variable | `DEPLOY_HOST` | hostname SSH ativo da VPS |
 | Variable | `DEPLOY_PORT` | `22322` |
 | Secret (ambiente) | `DEPLOY_SSH_KEY` | gerado por `site chave-deploy cmdca` na VPS (renovado em 06/11/2026) |
 | Secret (ambiente) | `DEPLOY_KNOWN_HOSTS` | idem |

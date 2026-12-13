@@ -18,7 +18,7 @@ Navegador ──HTTPS/HTTP3──► Caddy (borda da VPS, Let's Encrypt)
 
 | Camada | Onde roda | Observação |
 | --- | --- | --- |
-| Site público + painel `/admin` | Container na VPS `zewithane` (plataforma `vps-platform` 1.0) | Imagem `ghcr.io/vhonorato02/cmdca:<sha>`, limite de 512 MB, raiz gravável (`--rw`, ver abaixo) |
+| Site público + painel `/admin` | Container na VPS `zehonorato` (plataforma `vps-platform` 1.0) | Imagem `ghcr.io/vhonorato02/cmdca:<sha>`, limite de 512 MB, raiz somente leitura (ver abaixo) |
 | Banco | Postgres 17 da plataforma | `DATABASE_URL` injetada pela plataforma; migrations rodam no start (`prodMigrations`) |
 | Mídia | Disco da VPS | Servida por `/api/media/file/<arquivo>` com a regra de acesso do Payload |
 | HTTPS, redirecionamentos 301 | Caddy da plataforma | `www.cmdcapinda.org` canônico; raiz, `pt.` e o domínio temporário redirecionam |
@@ -45,6 +45,8 @@ Nenhum outro domínio externo é permitido pela CSP (`src/security/csp.ts`).
 - Troca de senha obrigatória no primeiro acesso, limite de login por IP (ADR 0010), CSP (ADR 0008), sem SMTP (ADR 0009: senha é redefinida por um administrador), GraphQL desligado.
 - Cabeçalhos: HSTS com preload, `X-Frame-Options`, `nosniff`, `Referrer-Policy`, `Permissions-Policy`, `X-Robots-Tag: noindex` no `/admin`, `X-Release-Commit` com o SHA no ar.
 
-## Por que `--rw`
+## Cache e mídia
 
-A plataforma 1.0 cria apps com raiz somente-leitura (tmpfs em `/tmp` e `/app/.next/cache`). O Next.js grava o cache das páginas (ISR) em `.next/server/app`, junto do código do servidor, e o Dockerfile depende disso para trocar o HTML do build pelo conteúdo real no primeiro acesso. O CI testa o container gravável, como a produção sempre rodou. Migrar para somente-leitura exige um `cacheHandler` próprio ou cache só em memória, testado no CI antes. Pendência P3.
+O contêiner usa `READONLY=1`. O Next.js 16.4.6 grava imagens em `/app/.next/cache` (tmpfs com limite de 96 MiB) e páginas regeneradas em `/app/.next/server/route-cache` (tmpfs com limite de 32 MiB). Os dois diretórios usam modo 1777 e são recriados a cada publicação. A mídia em `/app/media` permanece no disco e entra no backup.
+
+O Dockerfile envelhece o HTML pré-gerado para forçar a leitura do banco no primeiro acesso. Após publicar, confira a página inicial e procure erros de escrita no log. Nunca monte um volume vazio sobre `.next/server/app`, onde também fica o código.
